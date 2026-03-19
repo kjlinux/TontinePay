@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>TontinePay - Microépargne Mobile</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        primary: { 50:'#ecfdf5',100:'#d1fae5',200:'#a7f3d0',300:'#6ee7b7',400:'#34d399',500:'#10b981',600:'#059669',700:'#047857',800:'#065f46',900:'#064e3b' }
+      }
+    }
+  }
+}
+</script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+body { font-family: 'Inter', sans-serif; }
+.page { display: none; }
+.page.active { display: block; }
+.fade-in { animation: fadeIn .25s ease; }
+@keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+.slide-up { animation: slideUp .3s ease; }
+@keyframes slideUp { from{opacity:0;transform:translateY(100%)} to{opacity:1;transform:translateY(0)} }
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner { animation: spin .7s linear infinite; }
+input:focus, select:focus, textarea:focus { outline: none; box-shadow: 0 0 0 2px #059669; }
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 4px; }
+.toast-enter { animation: toastIn .3s ease forwards; }
+.toast-exit { animation: toastOut .3s ease forwards; }
+@keyframes toastIn { from{opacity:0;transform:translateY(-20px)} to{opacity:1;transform:translateY(0)} }
+@keyframes toastOut { from{opacity:1;transform:translateY(0)} to{opacity:0;transform:translateY(-20px)} }
+.sidebar-item.active { background: rgba(5,150,105,0.1); color: #059669; }
+.sidebar-item.active svg { color: #059669; }
+.tab-btn.active svg, .tab-btn.active span { color: #059669; }
+.field-error { box-shadow: 0 0 0 2px #ef4444 !important; }
+</style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+<!-- ==================== LOGIN SCREEN ==================== -->
+<div id="loginScreen" class="hidden fixed inset-0 bg-gray-50 z-[100] flex items-center justify-center p-4">
+  <div class="w-full max-w-sm">
+    <div class="text-center mb-8">
+      <div class="w-16 h-16 bg-primary-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="white" class="w-8 h-8"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 0 0-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 0 1-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 0 0 3 15h-.75M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm3 0h.008v.008H18V10.5Zm-12 0h.008v.008H6V10.5Z"/></svg>
+      </div>
+      <h1 class="text-2xl font-bold text-gray-800">TontinePay</h1>
+      <p class="text-sm text-gray-500 mt-1">Microépargne mobile solidaire</p>
+    </div>
+    <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-1.5">Numéro de téléphone</label>
+        <input id="loginPhone" type="tel" value="+225 07 89 45 23 10" class="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm">
+      </div>
+      <div class="mb-6">
+        <label class="block text-sm font-medium text-gray-700 mb-1.5">Code PIN</label>
+        <input id="loginPin" type="password" maxlength="4" placeholder="----" class="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm text-center tracking-[0.5em] font-mono text-lg">
+      </div>
+      <button onclick="doLogin()" id="loginBtn" class="w-full bg-primary-600 text-white font-semibold py-3.5 rounded-xl">Se connecter</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== TOAST CONTAINER ==================== -->
+<div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-[90] flex flex-col gap-2 items-center pointer-events-none"></div>
+
+<!-- ==================== MODAL CONTAINER ==================== -->
+<div id="globalModal" class="fixed inset-0 bg-black/50 z-[80] hidden items-end lg:items-center justify-center" onclick="closeModal(event)">
+  <div class="bg-white rounded-t-3xl lg:rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto slide-up" onclick="event.stopPropagation()">
+    <div class="sticky top-0 bg-white p-4 border-b flex items-center justify-between rounded-t-3xl lg:rounded-t-2xl z-10">
+      <h3 id="modalTitle" class="font-bold text-lg text-gray-800"></h3>
+      <button onclick="closeModal()" class="p-1 hover:bg-gray-100 rounded-full">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-gray-400"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div id="modalContent" class="p-4"></div>
+  </div>
+</div>
+
+<!-- ==================== APP LAYOUT ==================== -->
+<div id="appShell" class="lg:flex lg:max-w-6xl lg:mx-auto lg:min-h-screen">
+
+  <!-- ===== DESKTOP SIDEBAR ===== -->
+  <aside id="sidebar" class="hidden lg:flex lg:flex-col lg:w-64 lg:flex-shrink-0 bg-white border-r border-gray-200 lg:fixed lg:h-full lg:z-30">
+    <div class="p-5 border-b border-gray-100">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-10 h-10 bg-primary-600 rounded-xl flex items-center justify-center">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="white" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 0 0-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 0 1-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 0 0 3 15h-.75M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm3 0h.008v.008H18V10.5Zm-12 0h.008v.008H6V10.5Z"/></svg>
+        </div>
+        <div>
+          <p class="font-bold text-gray-800 text-sm">TontinePay</p>
+          <p class="text-xs text-gray-400">Microépargne</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <div id="sidebarAvatar" class="w-10 h-10 bg-primary-100 rounded-full flex items-center justify-center text-sm font-bold text-primary-700">AK</div>
+        <div>
+          <p id="sidebarName" class="text-sm font-semibold text-gray-800">Aminata Koné</p>
+          <p class="text-xs text-gray-400">Mon compte</p>
+        </div>
+      </div>
+    </div>
+    <nav class="flex-1 p-3 space-y-1" id="sidebarNav"></nav>
+  </aside>
+
+  <!-- ===== MAIN CONTENT AREA ===== -->
+  <div class="flex-1 lg:ml-64">
+    <!-- MOBILE HEADER -->
+    <header id="mainHeader" class="bg-primary-600 text-white px-4 py-3 flex items-center justify-between sticky top-0 z-40">
+      <div class="flex items-center gap-3">
+        <div id="headerAvatar" class="w-9 h-9 bg-white/20 rounded-full flex items-center justify-center text-sm font-bold">AK</div>
+        <div>
+          <p class="text-xs text-primary-200">Bonjour,</p>
+          <p id="headerName" class="font-semibold text-sm">Aminata Koné</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1">
+        <button onclick="refreshApp()" class="p-2 hover:bg-white/10 rounded-full" title="Rafraîchir">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182"/></svg>
+        </button>
+        <button onclick="showPage('notifications')" class="relative p-2">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"/></svg>
+          <span id="notifBadge" class="absolute -top-0.5 -right-0.5 w-5 h-5 bg-red-500 rounded-full text-[10px] flex items-center justify-center font-bold">0</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ===== PAGES ===== -->
+    <main class="pb-24 lg:pb-8 max-w-md mx-auto lg:max-w-none">
+
+      <!-- ACCUEIL -->
+      <div id="page-accueil" class="page active fade-in px-4 pt-4 lg:px-6 lg:pt-6"></div>
+
+      <!-- TONTINES -->
+      <div id="page-tontines" class="page fade-in px-4 pt-4 lg:px-6 lg:pt-6"></div>
+
+      <!-- COTISATIONS -->
+      <div id="page-cotisations" class="page fade-in px-4 pt-4 lg:px-6 lg:pt-6"></div>
+
+      <!-- PAIEMENT -->
+      <div id="page-paiement" class="page fade-in px-4 pt-4 lg:px-6 lg:pt-6"></div>
+
+      <!-- NOTIFICATIONS -->
+      <div id="page-notifications" class="page fade-in px-4 pt-4 lg:px-6 lg:pt-6"></div>
+
+      <!-- PROFIL -->
+      <div id="page-profil" class="page fade-in px-4 pt-4 lg:px-6 lg:pt-6"></div>
+
+    </main>
+  </div>
+</div>
+
+<!-- ==================== BOTTOM TAB BAR (mobile/tablet only) ==================== -->
+<nav id="bottomTabs" class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-50 lg:hidden">
+  <div class="max-w-md mx-auto flex"></div>
+</nav>
+
+<script>
+// ========================================================================
+// STATE
+// ========================================================================
+const state = {
+  loggedIn: true,
+  user: { name: 'Aminata Koné', phone: '+225 07 89 45 23 10', email: 'aminata.kone@email.ci', city: 'Abidjan, Cocody', initials: 'AK' },
+  selectedPage: 'accueil',
+  tontines: [
+    {
+      id: 1, name: 'Tontine Solidarité Abidjan', creator: 'Kouadio Yves', amount: 25000, cycle: 'Mensuel', tour: 4, totalTours: 8, next: '25 mars 2026', status: 'Active',
+      members: [
+        { name: 'Kouadio Yves', phone: '+225 07 12 34 56 78', initials: 'KY', color: 'primary', role: 'Créateur', paidThisCycle: true },
+        { name: 'Aminata Koné', phone: '+225 07 89 45 23 10', initials: 'AK', color: 'blue', role: 'Membre', paidThisCycle: false },
+        { name: 'Bamba Tidiane', phone: '+225 05 67 89 01 23', initials: 'BT', color: 'purple', role: 'Membre', paidThisCycle: true },
+        { name: 'Ouattara Drissa', phone: '+225 01 23 45 67 89', initials: 'OD', color: 'amber', role: 'Membre', paidThisCycle: true },
+        { name: 'Yao Serge', phone: '+225 07 45 67 89 01', initials: 'YS', color: 'teal', role: 'Membre', paidThisCycle: false },
+        { name: 'Traoré Awa', phone: '+225 05 12 34 56 78', initials: 'TA', color: 'rose', role: 'Membre', paidThisCycle: true },
+        { name: 'Koné Ibrahim', phone: '+225 01 56 78 90 12', initials: 'KI', color: 'indigo', role: 'Membre', paidThisCycle: false },
+        { name: 'Bamba Adama', phone: '+225 07 90 12 34 56', initials: 'BA', color: 'cyan', role: 'Trésorier', paidThisCycle: true },
+      ]
+    },
+    {
+      id: 2, name: 'Épargne Bouaké Entraide', creator: 'Traoré Mariam', amount: 10000, cycle: 'Bimensuel', tour: 3, totalTours: 6, next: '28 mars 2026', status: 'Active',
+      members: [
+        { name: 'Traoré Mariam', phone: '+225 05 78 90 12 34', initials: 'TM', color: 'rose', role: 'Créatrice', paidThisCycle: true },
+        { name: 'Aminata Koné', phone: '+225 07 89 45 23 10', initials: 'AK', color: 'blue', role: 'Membre', paidThisCycle: true },
+        { name: 'Yao Sylvie', phone: '+225 07 34 56 78 90', initials: 'YS', color: 'teal', role: 'Membre', paidThisCycle: false },
+        { name: 'Diallo Moussa', phone: '+225 01 67 89 01 23', initials: 'DM', color: 'orange', role: 'Membre', paidThisCycle: true },
+        { name: 'Koné Fatoumata', phone: '+225 05 90 12 34 56', initials: 'KF', color: 'pink', role: 'Trésoriere', paidThisCycle: true },
+        { name: 'Coulibaly Jean', phone: '+225 07 23 45 67 89', initials: 'CJ', color: 'emerald', role: 'Membre', paidThisCycle: false },
+      ]
+    },
+    {
+      id: 3, name: 'Femmes de Yamoussoukro', creator: 'Ouattara Fatou', amount: 50000, cycle: 'Mensuel', tour: 2, totalTours: 10, next: '20 mars 2026', status: 'Active',
+      members: [
+        { name: 'Ouattara Fatou', phone: '+225 01 45 67 89 01', initials: 'OF', color: 'amber', role: 'Créatrice', paidThisCycle: true },
+        { name: 'Aminata Koné', phone: '+225 07 89 45 23 10', initials: 'AK', color: 'blue', role: 'Membre', paidThisCycle: false },
+        { name: 'Bamba Aïcha', phone: '+225 05 56 78 90 12', initials: 'BA', color: 'indigo', role: 'Membre', paidThisCycle: true },
+        { name: 'Koné Assetou', phone: '+225 07 78 90 12 34', initials: 'KA', color: 'pink', role: 'Membre', paidThisCycle: false },
+        { name: 'Touré Mariame', phone: '+225 01 12 34 56 78', initials: 'TM', color: 'violet', role: 'Trésoriere', paidThisCycle: true },
+        { name: 'Diaby Rokia', phone: '+225 05 34 56 78 90', initials: 'DR', color: 'lime', role: 'Membre', paidThisCycle: true },
+        { name: 'Sanogo Fanta', phone: '+225 07 56 78 90 12', initials: 'SF', color: 'sky', role: 'Membre', paidThisCycle: false },
+        { name: 'Cissé Kadiatou', phone: '+225 01 90 12 34 56', initials: 'CK', color: 'fuchsia', role: 'Membre', paidThisCycle: true },
+        { name: 'Doumbia Salimata', phone: '+225 05 23 45 67 89', initials: 'DS', color: 'red', role: 'Membre', paidThisCycle: false },
+        { name: 'Camara Mariam', phone: '+225 07 01 23 45 67', initials: 'CM', color: 'yellow', role: 'Membre', paidThisCycle: true },
+      ]
+    }
+  ],
+  cotisations: [
+    { id: 1, tontine: 'Épargne Bouaké Entraide', tontineId: 2, amount: 10000, date: '15 mars 2026', status: 'paye', method: 'Wave', txn: 'TXN-482917' },
+    { id: 2, tontine: 'Tontine Solidarité Abidjan', tontineId: 1, amount: 25000, date: '10 mars 2026', status: 'paye', method: 'Orange Money', txn: 'TXN-381056' },
+    { id: 3, tontine: 'Femmes de Yamoussoukro', tontineId: 3, amount: 50000, date: '20 mars 2026', status: 'retard', method: '', txn: '' },
+    { id: 4, tontine: 'Tontine Solidarité Abidjan', tontineId: 1, amount: 25000, date: '25 mars 2026', status: 'attente', method: '', txn: '' },
+    { id: 5, tontine: 'Épargne Bouaké Entraide', tontineId: 2, amount: 10000, date: '1 mars 2026', status: 'paye', method: 'Wave', txn: 'TXN-290384' },
+    { id: 6, tontine: 'Femmes de Yamoussoukro', tontineId: 3, amount: 50000, date: '20 février 2026', status: 'paye', method: 'MTN Mobile Money', txn: 'TXN-178293' },
+    { id: 7, tontine: 'Tontine Solidarité Abidjan', tontineId: 1, amount: 25000, date: '10 février 2026', status: 'paye', method: 'Orange Money', txn: 'TXN-067182' },
+    { id: 8, tontine: 'Épargne Bouaké Entraide', tontineId: 2, amount: 10000, date: '15 février 2026', status: 'paye', method: 'Wave', txn: 'TXN-956071' },
+    { id: 9, tontine: 'Femmes de Yamoussoukro', tontineId: 3, amount: 50000, date: '20 janvier 2026', status: 'paye', method: 'MTN Mobile Money', txn: 'TXN-845960' },
+    { id: 10, tontine: 'Tontine Solidarité Abidjan', tontineId: 1, amount: 25000, date: '10 janvier 2026', status: 'paye', method: 'Moov Money', txn: 'TXN-734849' },
+    { id: 11, tontine: 'Épargne Bouaké Entraide', tontineId: 2, amount: 10000, date: '1 janvier 2026', status: 'paye', method: 'Wave', txn: 'TXN-623738' },
+    { id: 12, tontine: 'Épargne Bouaké Entraide', tontineId: 2, amount: 10000, date: '28 mars 2026', status: 'attente', method: '', txn: '' },
+  ],
+  notifications: [
+    { id: 1, type: 'alert', title: 'Cotisation en retard', message: 'Votre cotisation pour Femmes de Yamoussoukro est en retard. Montant : 50 000 FCFA. Veuillez payer avant le 22 mars.', date: 'Il y a 1 jour', read: false },
+    { id: 2, type: 'reminder', title: 'Rappel de paiement', message: 'La cotisation pour Tontine Solidarité Abidjan (25 000 FCFA) est due le 25 mars 2026.', date: 'Il y a 2 jours', read: false },
+    { id: 3, type: 'success', title: 'Paiement confirmé', message: 'Votre cotisation de 10 000 FCFA pour Épargne Bouaké Entraide a été confirmée via Wave.', date: '15 mars 2026', read: false },
+    { id: 4, type: 'success', title: 'Paiement confirmé', message: 'Votre cotisation de 25 000 FCFA pour Solidarité Abidjan a été confirmée via Orange Money.', date: '10 mars 2026', read: true },
+    { id: 5, type: 'info', title: 'Tour terminé', message: 'Bamba Adama a reçu la cagnotte de 200 000 FCFA pour Solidarité Abidjan (tour 3).', date: '5 mars 2026', read: true },
+    { id: 6, type: 'success', title: 'Paiement confirmé', message: 'Votre cotisation de 50 000 FCFA pour Femmes de Yamoussoukro a été confirmée via MTN Mobile Money.', date: '20 février 2026', read: true },
+  ],
+  paymentMethods: [
+    { id: 1, provider: 'wave', name: 'Wave', phone: '+225 07 89 45 23 10', primary: true },
+    { id: 2, provider: 'orange', name: 'Orange Money', phone: '+225 05 64 12 78 90', primary: false },
+  ],
+  // UI state
+  cotisationFilter: 'all',
+  cotisationTontineFilter: '',
+  selectedPaymentMethod: null,
+  payTontineId: null,
+};
+
+// ========================================================================
+// HELPERS
+// ========================================================================
+function fmt(n) { return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
+function genTxn() { return 'TXN-' + Math.floor(100000 + Math.random() * 900000); }
+function getUnreadCount() { return state.notifications.filter(n => !n.read).length; }
+function getTotalSaved() { return state.cotisations.filter(c => c.status === 'paye').reduce((s, c) => s + c.amount, 0); }
+function getPaidCount() { return state.cotisations.filter(c => c.status === 'paye').length; }
+
+const ICONS = {
+  home: '<path stroke-linecap="round" stroke-linejoin="round" d="m2.25 12 8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25"/>',
+  users: '<path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772m0 0a3 3 0 0 0-4.681 2.72 8.986 8.986 0 0 0 3.74.477m.94-3.197a5.971 5.971 0 0 0-.94 3.197M15 6.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm6 3a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Zm-13.5 0a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z"/>',
+  clipboard: '<path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 0 0 2.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 0 0-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-.1-.664m-5.8 0A2.251 2.251 0 0 1 13.5 2.25H15a2.25 2.25 0 0 1 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25ZM6.75 12h.008v.008H6.75V12Zm0 3h.008v.008H6.75V15Zm0 3h.008v.008H6.75V18Z"/>',
+  money: '<path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 0 0-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 0 1-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 0 0 3 15h-.75M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm3 0h.008v.008H18V10.5Zm-12 0h.008v.008H6V10.5Z"/>',
+  bell: '<path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"/>',
+  user: '<path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z"/>',
+  check: '<path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/>',
+  clock: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>',
+  warning: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/>',
+  info: '<path stroke-linecap="round" stroke-linejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z"/>',
+  plus: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>',
+  x: '<path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/>',
+  phone: '<path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 0 0 2.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 0 1-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 0 0-1.091-.852H4.5A2.25 2.25 0 0 0 2.25 4.5v2.25Z"/>',
+  email: '<path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75"/>',
+  location: '<path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z"/>',
+  calendar: '<path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5"/>',
+  checkCircle: '<path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>',
+  trash: '<path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"/>',
+  logout: '<path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9"/>',
+  pencil: '<path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10"/>',
+  search: '<path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/>',
+  link: '<path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 0 1 1.242 7.244l-4.5 4.5a4.5 4.5 0 0 1-6.364-6.364l1.757-1.757m9.86-4.686a4.5 4.5 0 0 0-1.242-7.244l4.5-4.5a4.5 4.5 0 0 0 6.364 6.364l-1.757 1.757"/>',
+  empty: '<path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5m6 4.125l2.25 2.25m0 0 2.25 2.25M12 13.875l2.25-2.25M12 13.875l-2.25 2.25M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z"/>',
+};
+
+function icon(name, cls='w-5 h-5') {
+  return `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="${cls}">${ICONS[name]||''}</svg>`;
+}
+function iconBold(name, cls='w-5 h-5') {
+  return `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="${cls}">${ICONS[name]||''}</svg>`;
+}
+
+// ========================================================================
+// TOAST
+// ========================================================================
+function showToast(message, type='success') {
+  const container = document.getElementById('toastContainer');
+  const colors = { success: 'bg-primary-600', error: 'bg-red-500', info: 'bg-blue-500', warning: 'bg-amber-500' };
+  const toast = document.createElement('div');
+  toast.className = `${colors[type]||colors.success} text-white px-5 py-3 rounded-xl shadow-lg text-sm font-medium toast-enter pointer-events-auto flex items-center gap-2`;
+  const iconName = type === 'success' ? 'check' : type === 'error' ? 'x' : type === 'warning' ? 'warning' : 'info';
+  toast.innerHTML = iconBold(iconName, 'w-4 h-4 flex-shrink-0') + `<span>${message}</span>`;
+  container.appendChild(toast);
+  setTimeout(() => { toast.classList.remove('toast-enter'); toast.classList.add('toast-exit'); setTimeout(() => toast.remove(), 300); }, 3000);
+}
+
+// ========================================================================
+// MODAL
+// ========================================================================
+function openModal(title, contentHtml) {
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalContent').innerHTML = contentHtml;
+  const m = document.getElementById('globalModal');
+  m.classList.remove('hidden'); m.classList.add('flex');
+}
+function closeModal(e) {
+  if (e && e.target !== e.currentTarget) return;
+  const m = document.getElementById('globalModal');
+  m.classList.add('hidden'); m.classList.remove('flex');
+}
+
+// ========================================================================
+// NAVIGATION
+// ========================================================================
+const NAV_ITEMS = [
+  { id: 'accueil', label: 'Accueil', icon: 'home' },
+  { id: 'tontines', label: 'Tontines', icon: 'users' },
+  { id: 'cotisations', label: 'Historique', icon: 'clipboard' },
+  { id: 'paiement', label: 'Payer', icon: 'money' },
+  { id: 'notifications', label: 'Alertes', icon: 'bell' },
+  { id: 'profil', label: 'Profil', icon: 'user' },
+];
+
+function renderSidebar() {
+  const nav = document.getElementById('sidebarNav');
+  const unread = getUnreadCount();
+  nav.innerHTML = NAV_ITEMS.map(item => `
+    <button onclick="showPage('${item.id}')" class="sidebar-item ${state.selectedPage===item.id?'active':''} w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-600 hover:bg-gray-50 transition-all">
+      ${icon(item.icon, 'w-5 h-5')}
+      <span class="flex-1 text-left">${item.label}</span>
+      ${item.id==='notifications' && unread > 0 ? `<span class="w-5 h-5 bg-red-500 rounded-full text-[10px] flex items-center justify-center font-bold text-white">${unread}</span>` : ''}
+    </button>
+  `).join('');
+  document.getElementById('sidebarName').textContent = state.user.name;
+  document.getElementById('sidebarAvatar').textContent = state.user.initials;
+}
+
+function renderBottomTabs() {
+  const tabs = document.getElementById('bottomTabs').querySelector('div');
+  const items = [
+    { id: 'accueil', label: 'Accueil', icon: 'home' },
+    { id: 'tontines', label: 'Tontines', icon: 'users' },
+    { id: 'paiement', label: 'Payer', icon: 'plus', special: true },
+    { id: 'cotisations', label: 'Historique', icon: 'clipboard' },
+    { id: 'profil', label: 'Profil', icon: 'user' },
+  ];
+  tabs.innerHTML = items.map(item => {
+    const active = state.selectedPage === item.id;
+    if (item.special) {
+      return `<button class="tab-btn ${active?'active':''} flex-1 flex flex-col items-center py-2 pt-2.5" onclick="showPage('${item.id}')">
+        <div class="w-12 h-12 bg-primary-600 rounded-full flex items-center justify-center -mt-6 shadow-lg shadow-primary-200 border-4 border-white">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="white" class="w-6 h-6">${ICONS[item.icon]}</svg>
+        </div>
+        <span class="text-[10px] mt-0.5 font-medium ${active?'text-primary-600':'text-gray-400'}">${item.label}</span>
+      </button>`;
+    }
+    return `<button class="tab-btn ${active?'active':''} flex-1 flex flex-col items-center py-2 pt-2.5" onclick="showPage('${item.id}')">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6 ${active?'text-primary-600':'text-gray-400'}">${ICONS[item.icon]}</svg>
+      <span class="text-[10px] mt-0.5 font-medium ${active?'text-primary-600':'text-gray-400'}">${item.label}</span>
+    </button>`;
+  }).join('');
+}
+
+function showPage(page) {
+  state.selectedPage = page;
+  document.querySelectorAll('.page').forEach(p => { p.classList.remove('active','fade-in'); });
+  const el = document.getElementById('page-' + page);
+  el.classList.add('active');
+  void el.offsetWidth;
+  el.classList.add('fade-in');
+  renderSidebar();
+  renderBottomTabs();
+  renderPage(page);
+  updateNotifBadge();
+}
+
+function renderPage(page) {
+  switch(page) {
+    case 'accueil': renderAccueil(); break;
+    case 'tontines': renderTontines(); break;
+    case 'cotisations': renderCotisations(); break;
+    case 'paiement': renderPaiement(); break;
+    case 'notifications': renderNotifications(); break;
+    case 'profil': renderProfil(); break;
+  }
+}
+
+function updateNotifBadge() {
+  const badge = document.getElementById('notifBadge');
+  const count = getUnreadCount();
+  badge.textContent = count;
+  badge.style.display = count > 0 ? 'flex' : 'none';
+}
+
+function updateHeader() {
+  document.getElementById('headerName').textContent = state.user.name;
+  document.getElementById('headerAvatar').textContent = state.user.initials;
+}
+
+function refreshApp() {
+  renderPage(state.selectedPage);
+  showToast('Données actualisées', 'info');
+}
+
+// ========================================================================
+// ACCUEIL
+// ========================================================================
+function renderAccueil() {
+  const total = getTotalSaved();
+  const tontineCount = state.tontines.length;
+  const cotCount = getPaidCount();
+  const recent = [...state.cotisations].sort((a,b) => b.id - a.id).slice(0, 5);
+  // next upcoming attente/retard
+  const upcoming = state.cotisations.find(c => c.status === 'attente') || state.cotisations.find(c => c.status === 'retard');
+
+  document.getElementById('page-accueil').innerHTML = `
+    <!-- Balance Card -->
+    <div class="bg-gradient-to-br from-primary-600 to-primary-800 rounded-2xl p-5 lg:p-6 text-white mb-4 shadow-lg">
+      <p class="text-primary-200 text-xs mb-1">Total épargné</p>
+      <p class="text-3xl font-extrabold mb-3">${fmt(total)} FCFA</p>
+      <div class="flex gap-4 lg:gap-8 text-sm">
+        <div><p class="text-primary-300 text-xs">Tontines</p><p class="font-semibold">${tontineCount}</p></div>
+        <div><p class="text-primary-300 text-xs">Cotisations payées</p><p class="font-semibold">${cotCount}</p></div>
+        <div><p class="text-primary-300 text-xs">Rang moyen</p><p class="font-semibold">4/8</p></div>
+      </div>
+    </div>
+
+    ${upcoming ? `
+    <!-- Next Payment -->
+    <div class="bg-white rounded-xl p-4 mb-4 shadow-sm border border-gray-100 flex items-center gap-3 cursor-pointer" onclick="showCotisationDetail(${state.cotisations.indexOf(upcoming)})">
+      <div class="w-10 h-10 ${upcoming.status==='retard'?'bg-red-100':'bg-amber-100'} rounded-full flex items-center justify-center flex-shrink-0">
+        ${icon(upcoming.status==='retard'?'warning':'clock', `w-5 h-5 ${upcoming.status==='retard'?'text-red-600':'text-amber-600'}`)}
+      </div>
+      <div class="flex-1">
+        <p class="text-xs text-gray-500">Prochaine cotisation</p>
+        <p class="font-semibold text-sm text-gray-900">${upcoming.tontine}</p>
+        <p class="text-xs text-gray-500">Échéance : ${upcoming.date}</p>
+      </div>
+      <p class="font-bold ${upcoming.status==='retard'?'text-red-600':'text-primary-600'} text-sm whitespace-nowrap">${fmt(upcoming.amount)} FCFA</p>
+    </div>` : ''}
+
+    <!-- Quick Actions -->
+    <h3 class="font-semibold text-gray-700 text-sm mb-2">Actions rapides</h3>
+    <div class="grid grid-cols-3 lg:grid-cols-6 gap-3 mb-5">
+      <button onclick="showPage('paiement')" class="bg-white rounded-xl p-3 shadow-sm border border-gray-100 flex flex-col items-center gap-1.5 hover:border-primary-200 transition-all">
+        <div class="w-9 h-9 bg-primary-100 rounded-full flex items-center justify-center">${icon('money','w-5 h-5 text-primary-600')}</div>
+        <span class="text-xs text-gray-600 font-medium">Payer</span>
+      </button>
+      <button onclick="showPage('tontines')" class="bg-white rounded-xl p-3 shadow-sm border border-gray-100 flex flex-col items-center gap-1.5 hover:border-primary-200 transition-all">
+        <div class="w-9 h-9 bg-blue-100 rounded-full flex items-center justify-center">${icon('users','w-5 h-5 text-blue-600')}</div>
+        <span class="text-xs text-gray-600 font-medium">Tontines</span>
+      </button>
+      <button onclick="showPage('cotisations')" class="bg-white rounded-xl p-3 shadow-sm border border-gray-100 flex flex-col items-center gap-1.5 hover:border-primary-200 transition-all">
+        <div class="w-9 h-9 bg-purple-100 rounded-full flex items-center justify-center">${icon('clipboard','w-5 h-5 text-purple-600')}</div>
+        <span class="text-xs text-gray-600 font-medium">Historique</span>
+      </button>
+      <button onclick="showPage('notifications')" class="bg-white rounded-xl p-3 shadow-sm border border-gray-100 flex flex-col items-center gap-1.5 hover:border-primary-200 transition-all">
+        <div class="w-9 h-9 bg-amber-100 rounded-full flex items-center justify-center">${icon('bell','w-5 h-5 text-amber-600')}</div>
+        <span class="text-xs text-gray-600 font-medium">Alertes</span>
+      </button>
+      <button onclick="openCreateTontine()" class="bg-white rounded-xl p-3 shadow-sm border border-gray-100 flex flex-col items-center gap-1.5 hover:border-primary-200 transition-all">
+        <div class="w-9 h-9 bg-teal-100 rounded-full flex items-center justify-center">${icon('plus','w-5 h-5 text-teal-600')}</div>
+        <span class="text-xs text-gray-600 font-medium">Créer</span>
+      </button>
+      <button onclick="showPage('profil')" class="bg-white rounded-xl p-3 shadow-sm border border-gray-100 flex flex-col items-center gap-1.5 hover:border-primary-200 transition-all">
+        <div class="w-9 h-9 bg-rose-100 rounded-full flex items-center justify-center">${icon('user','w-5 h-5 text-rose-600')}</div>
+        <span class="text-xs text-gray-600 font-medium">Profil</span>
+      </button>
+    </div>
+
+    <!-- Recent Activity -->
+    <h3 class="font-semibold text-gray-700 text-sm mb-2">Activité récente</h3>
+    <div class="space-y-2 mb-4 lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0">
+      ${recent.map((c, i) => {
+        const sc = statusCfg(c.status);
+        return `<div class="bg-white rounded-xl p-3 shadow-sm border border-gray-100 flex items-center gap-3 cursor-pointer hover:border-primary-200 transition-all" onclick="showCotisationDetail(${state.cotisations.indexOf(c)})">
+          <div class="w-8 h-8 ${sc.bg} rounded-full flex items-center justify-center flex-shrink-0">
+            ${iconBold(sc.iconName, 'w-4 h-4 ' + sc.iconColor)}
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium text-gray-800 truncate">${c.status==='paye'?'Cotisation payée':'En '+c.status} - ${c.tontine}</p>
+            <p class="text-xs text-gray-400">${c.date}</p>
+          </div>
+          <span class="text-sm font-semibold ${sc.amountColor} whitespace-nowrap">${fmt(c.amount)} FCFA</span>
+        </div>`;
+      }).join('')}
+    </div>
+  `;
+}
+
+function statusCfg(status) {
+  const map = {
+    paye: { label:'Payé', bg:'bg-green-100', text:'text-green-700', iconName:'check', iconColor:'text-green-500', amountColor:'text-green-600' },
+    attente: { label:'En attente', bg:'bg-amber-100', text:'text-amber-700', iconName:'clock', iconColor:'text-amber-500', amountColor:'text-amber-600' },
+    retard: { label:'En retard', bg:'bg-red-100', text:'text-red-700', iconName:'warning', iconColor:'text-red-500', amountColor:'text-red-600' },
+  };
+  return map[status] || map.attente;
+}
+
+// ========================================================================
+// TONTINES
+// ========================================================================
+function renderTontines() {
+  const el = document.getElementById('page-tontines');
+  el.innerHTML = `
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-lg font-bold text-gray-800">Mes Tontines</h2>
+      <div class="flex gap-2">
+        <button onclick="openJoinTontine()" class="text-xs bg-gray-100 text-gray-700 px-3 py-1.5 rounded-full font-medium hover:bg-gray-200 flex items-center gap-1">${icon('link','w-3.5 h-3.5')} Rejoindre</button>
+        <button onclick="openCreateTontine()" class="text-xs bg-primary-600 text-white px-3 py-1.5 rounded-full font-medium hover:bg-primary-700 flex items-center gap-1">${icon('plus','w-3.5 h-3.5')} Créer</button>
+      </div>
+    </div>
+    <div class="space-y-3 lg:grid lg:grid-cols-2 xl:grid-cols-3 lg:gap-4 lg:space-y-0">
+      ${state.tontines.map((t, idx) => renderTontineCard(t, idx)).join('')}
+    </div>
+    ${state.tontines.length === 0 ? emptyState('Aucune tontine', 'Créez ou rejoignez une tontine pour commencer.') : ''}
+  `;
+}
+
+function renderTontineCard(t, idx) {
+  const colors = ['primary','blue','purple','amber','teal','rose','indigo','cyan','orange','pink','emerald'];
+  const shown = t.members.slice(0, 4);
+  const rest = t.members.length - 4;
+  return `<div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 cursor-pointer hover:border-primary-200 transition-all" onclick="showTontineDetail(${idx})">
+    <div class="flex items-start justify-between mb-3">
+      <div><h3 class="font-bold text-gray-800">${t.name}</h3><p class="text-xs text-gray-400">Créée par ${t.creator}</p></div>
+      <span class="bg-primary-100 text-primary-700 text-xs font-semibold px-2.5 py-1 rounded-full">${t.status}</span>
+    </div>
+    <div class="grid grid-cols-3 gap-2 mb-3">
+      <div class="bg-gray-50 rounded-lg p-2 text-center"><p class="text-xs text-gray-400">Membres</p><p class="font-bold text-gray-800">${t.members.length}</p></div>
+      <div class="bg-gray-50 rounded-lg p-2 text-center"><p class="text-xs text-gray-400">Cotisation</p><p class="font-bold text-gray-800">${fmt(t.amount)}</p></div>
+      <div class="bg-gray-50 rounded-lg p-2 text-center"><p class="text-xs text-gray-400">Cycle</p><p class="font-bold text-gray-800">${t.cycle}</p></div>
+    </div>
+    <div class="flex items-center justify-between">
+      <div class="flex -space-x-2">
+        ${shown.map(m => `<div class="w-7 h-7 bg-${m.color}-200 rounded-full border-2 border-white flex items-center justify-center text-[10px] font-bold text-${m.color}-700">${m.initials}</div>`).join('')}
+        ${rest > 0 ? `<div class="w-7 h-7 bg-gray-200 rounded-full border-2 border-white flex items-center justify-center text-[10px] font-bold text-gray-600">+${rest}</div>` : ''}
+      </div>
+      <p class="text-xs text-gray-400">Tour ${t.tour}/${t.totalTours} - Prochain : ${t.next.replace('2026','').trim()}</p>
+    </div>
+  </div>`;
+}
+
+function showTontineDetail(idx) {
+  const t = state.tontines[idx];
+  const paidCount = t.members.filter(m => m.paidThisCycle).length;
+  const history = state.cotisations.filter(c => c.tontineId === t.id);
+  openModal(t.name, `
+    <div class="grid grid-cols-3 gap-3 mb-4">
+      <div class="bg-primary-50 rounded-xl p-3 text-center"><p class="text-lg font-bold text-primary-700">${fmt(t.amount)}</p><p class="text-xs text-primary-500">FCFA / cotisation</p></div>
+      <div class="bg-gray-50 rounded-xl p-3 text-center"><p class="text-lg font-bold text-gray-700">${t.cycle}</p><p class="text-xs text-gray-400">Fréquence</p></div>
+      <div class="bg-gray-50 rounded-xl p-3 text-center"><p class="text-lg font-bold text-gray-700">${t.tour}/${t.totalTours}</p><p class="text-xs text-gray-400">Tour actuel</p></div>
+    </div>
+    <div class="bg-amber-50 rounded-xl p-3 mb-4 flex items-center gap-2">
+      ${icon('calendar','w-5 h-5 text-amber-500 flex-shrink-0')}
+      <p class="text-sm text-amber-700">Prochaine échéance : <strong>${t.next}</strong></p>
+    </div>
+
+    <!-- Payment status this cycle -->
+    <div class="bg-gray-50 rounded-xl p-3 mb-4">
+      <p class="text-xs font-semibold text-gray-500 mb-2">Statut du cycle en cours (${paidCount}/${t.members.length} ont payé)</p>
+      <div class="w-full bg-gray-200 rounded-full h-2 mb-1"><div class="bg-primary-500 h-2 rounded-full" style="width:${(paidCount/t.members.length*100).toFixed(0)}%"></div></div>
+    </div>
+
+    <h4 class="font-semibold text-gray-700 text-sm mb-2">Membres (${t.members.length})</h4>
+    <div class="space-y-2 mb-4">
+      ${t.members.map(m => `<div class="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-50">
+        <div class="w-9 h-9 bg-${m.color}-200 rounded-full flex items-center justify-center text-xs font-bold text-${m.color}-700">${m.initials}</div>
+        <div class="flex-1"><p class="text-sm font-medium text-gray-800">${m.name}</p><p class="text-xs text-gray-400">${m.phone}</p></div>
+        <div class="flex items-center gap-2">
+          ${m.paidThisCycle ? `<span class="w-5 h-5 bg-green-100 rounded-full flex items-center justify-center">${iconBold('check','w-3 h-3 text-green-600')}</span>` : `<span class="w-5 h-5 bg-red-100 rounded-full flex items-center justify-center">${iconBold('clock','w-3 h-3 text-red-500')}</span>`}
+          <span class="text-[10px] ${m.role !== 'Membre' ? 'bg-primary-100 text-primary-700' : 'bg-gray-100 text-gray-500'} px-2 py-0.5 rounded-full font-medium">${m.role}</span>
+        </div>
+      </div>`).join('')}
+    </div>
+
+    ${history.length > 0 ? `
+    <h4 class="font-semibold text-gray-700 text-sm mb-2">Historique des cotisations</h4>
+    <div class="space-y-1.5 mb-4">
+      ${history.slice(0,5).map(c => {
+        const sc = statusCfg(c.status);
+        return `<div class="flex items-center justify-between py-1.5 text-sm">
+          <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full ${sc.bg.replace('100','500')}"></span><span class="text-gray-600">${c.date}</span></div>
+          <span class="${sc.text} font-medium text-xs">${sc.label}</span>
+        </div>`;
+      }).join('')}
+    </div>` : ''}
+
+    <button onclick="confirmLeaveTontine(${idx})" class="w-full border border-red-200 text-red-500 font-medium py-2.5 rounded-xl text-sm hover:bg-red-50 transition-all">Quitter la tontine</button>
+  `);
+}
+
+function confirmLeaveTontine(idx) {
+  const t = state.tontines[idx];
+  openModal('Quitter la tontine', `
+    <div class="text-center py-4">
+      <div class="w-14 h-14 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-3">${icon('warning','w-7 h-7 text-red-500')}</div>
+      <h3 class="text-lg font-bold text-gray-800 mb-2">Confirmer votre départ</h3>
+      <p class="text-sm text-gray-500 mb-6">Voulez-vous vraiment quitter <strong>${t.name}</strong> ? Cette action est irréversible.</p>
+      <div class="flex gap-3">
+        <button onclick="closeModal()" class="flex-1 border border-gray-200 text-gray-600 font-medium py-3 rounded-xl text-sm">Annuler</button>
+        <button onclick="leaveTontine(${idx})" class="flex-1 bg-red-500 text-white font-semibold py-3 rounded-xl text-sm">Quitter</button>
+      </div>
+    </div>
+  `);
+}
+
+function leaveTontine(idx) {
+  const name = state.tontines[idx].name;
+  state.tontines.splice(idx, 1);
+  closeModal();
+  showPage('tontines');
+  showToast('Vous avez quitté ' + name);
+}
+
+function openCreateTontine() {
+  openModal('Créer une tontine', `
+    <div class="space-y-4">
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Nom de la tontine *</label>
+        <input id="ctName" type="text" class="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm" placeholder="Ex: Tontine Famille Kone">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Montant de la cotisation (FCFA) *</label>
+        <input id="ctAmount" type="number" class="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm" placeholder="Ex: 25000">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Cycle *</label>
+        <select id="ctCycle" class="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm bg-white">
+          <option value="">Choisir un cycle</option>
+          <option value="Hebdomadaire">Hebdomadaire</option>
+          <option value="Bimensuel">Bimensuel</option>
+          <option value="Mensuel">Mensuel</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Membres (nom et téléphone, un par ligne)</label>
+        <textarea id="ctMembers" rows="4" class="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm" placeholder="Kouadio Yves, +225 07 12 34 56 78&#10;Bamba Tidiane, +225 05 67 89 01 23"></textarea>
+      </div>
+      <button onclick="submitCreateTontine()" class="w-full bg-primary-600 text-white font-semibold py-3.5 rounded-xl">Créer la tontine</button>
+    </div>
+  `);
+}
+
+function submitCreateTontine() {
+  const name = document.getElementById('ctName').value.trim();
+  const amount = parseInt(document.getElementById('ctAmount').value);
+  const cycle = document.getElementById('ctCycle').value;
+  let valid = true;
+  ['ctName','ctAmount','ctCycle'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el.value.trim()) { el.classList.add('field-error'); valid = false; } else { el.classList.remove('field-error'); }
+  });
+  if (!valid) return;
+
+  const membersText = document.getElementById('ctMembers').value.trim();
+  const members = [{ name: state.user.name, phone: state.user.phone, initials: state.user.initials, color: 'blue', role: 'Créateur', paidThisCycle: false }];
+  if (membersText) {
+    membersText.split('\n').forEach(line => {
+      const parts = line.split(',').map(s => s.trim());
+      if (parts[0]) {
+        const nameParts = parts[0].split(' ');
+        const initials = nameParts.map(n => n[0]).join('').toUpperCase().slice(0,2);
+        const colors = ['primary','purple','amber','teal','rose','indigo','cyan','orange','pink','emerald'];
+        members.push({ name: parts[0], phone: parts[1]||'', initials, color: colors[members.length % colors.length], role: 'Membre', paidThisCycle: false });
+      }
+    });
+  }
+
+  const newId = Math.max(...state.tontines.map(t=>t.id), 0) + 1;
+  state.tontines.push({
+    id: newId, name, creator: state.user.name, amount, cycle, tour: 1, totalTours: members.length, next: '1 avril 2026', status: 'Active', members
+  });
+  closeModal();
+  showPage('tontines');
+  showToast('Tontine "' + name + '" créée avec succès');
+}
+
+function openJoinTontine() {
+  openModal('Rejoindre une tontine', `
+    <div class="space-y-4">
+      <div class="text-center mb-2">
+        <div class="w-14 h-14 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-3">${icon('link','w-7 h-7 text-blue-500')}</div>
+        <p class="text-sm text-gray-500">Entrez le code d'invitation que vous avez reçu</p>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Code d'invitation *</label>
+        <input id="joinCode" type="text" class="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm text-center tracking-widest font-mono text-lg" placeholder="XXXXXX" maxlength="10">
+      </div>
+      <button onclick="submitJoinCode()" class="w-full bg-primary-600 text-white font-semibold py-3.5 rounded-xl">Rechercher</button>
+    </div>
+  `);
+}
+
+function submitJoinCode() {
+  const code = document.getElementById('joinCode').value.trim();
+  if (!code) { document.getElementById('joinCode').classList.add('field-error'); return; }
+  // Show a fake tontine to join
+  openModal('Rejoindre une tontine', `
+    <div class="space-y-4">
+      <div class="bg-white rounded-xl p-4 border border-gray-200">
+        <h4 class="font-bold text-gray-800">Tontine Amitié Plateau</h4>
+        <p class="text-xs text-gray-400 mb-3">Créée par Diallo Ibrahim</p>
+        <div class="grid grid-cols-3 gap-2 text-center text-sm">
+          <div><p class="text-xs text-gray-400">Membres</p><p class="font-bold">5/8</p></div>
+          <div><p class="text-xs text-gray-400">Cotisation</p><p class="font-bold">15 000</p></div>
+          <div><p class="text-xs text-gray-400">Cycle</p><p class="font-bold">Mensuel</p></div>
+        </div>
+      </div>
+      <div class="flex gap-3">
+        <button onclick="closeModal()" class="flex-1 border border-gray-200 text-gray-600 font-medium py-3 rounded-xl text-sm">Annuler</button>
+        <button onclick="confirmJoinTontine()" class="flex-1 bg-primary-600 text-white font-semibold py-3 rounded-xl text-sm">Rejoindre</button>
+      </div>
+    </div>
+  `);
+}
+
+function confirmJoinTontine() {
+  const newId = Math.max(...state.tontines.map(t=>t.id), 0) + 1;
+  state.tontines.push({
+    id: newId, name: 'Tontine Amitié Plateau', creator: 'Diallo Ibrahim', amount: 15000, cycle: 'Mensuel', tour: 2, totalTours: 8, next: '5 avril 2026', status: 'Active',
+    members: [
+      { name: 'Diallo Ibrahim', phone: '+225 01 78 90 12 34', initials: 'DI', color: 'primary', role: 'Créateur', paidThisCycle: true },
+      { name: 'Koné Seydou', phone: '+225 07 34 56 78 90', initials: 'KS', color: 'amber', role: 'Membre', paidThisCycle: true },
+      { name: 'Traoré Lamine', phone: '+225 05 56 78 90 12', initials: 'TL', color: 'purple', role: 'Membre', paidThisCycle: false },
+      { name: 'Ouattara Binta', phone: '+225 01 90 12 34 56', initials: 'OB', color: 'rose', role: 'Trésoriere', paidThisCycle: true },
+      { name: 'Bamba Cheick', phone: '+225 07 12 34 56 78', initials: 'BC', color: 'teal', role: 'Membre', paidThisCycle: false },
+      { name: state.user.name, phone: state.user.phone, initials: state.user.initials, color: 'blue', role: 'Membre', paidThisCycle: false },
+    ]
+  });
+  closeModal();
+  showPage('tontines');
+  showToast('Vous avez rejoint Tontine Amitié Plateau');
+  state.notifications.unshift({ id: Date.now(), type: 'info', title: 'Nouvelle tontine', message: 'Vous avez rejoint la Tontine Amitié Plateau.', date: 'A l\'instant', read: false });
+  updateNotifBadge();
+  renderSidebar();
+}
+
+// ========================================================================
+// COTISATIONS
+// ========================================================================
+function renderCotisations() {
+  const el = document.getElementById('page-cotisations');
+  const tontineNames = [...new Set(state.cotisations.map(c => c.tontine))];
+
+  el.innerHTML = `
+    <h2 class="text-lg font-bold text-gray-800 mb-1">Historique des cotisations</h2>
+    <p class="text-xs text-gray-400 mb-3">Toutes vos cotisations</p>
+
+    <!-- Tontine filter dropdown -->
+    <div class="mb-3">
+      <select id="cotTontineFilter" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm bg-white" onchange="state.cotisationTontineFilter=this.value; applyCotisationFilters()">
+        <option value="">Toutes les tontines</option>
+        ${tontineNames.map(n => `<option value="${n}" ${state.cotisationTontineFilter===n?'selected':''}>${n}</option>`).join('')}
+      </select>
+    </div>
+
+    <!-- Status filter -->
+    <div class="flex gap-2 mb-4 overflow-x-auto pb-1" id="cotStatusFilters">
+      ${['all','paye','attente','retard'].map(f => {
+        const labels = { all:'Toutes', paye:'Payees', attente:'En attente', retard:'En retard' };
+        const active = state.cotisationFilter === f;
+        return `<button class="text-xs font-medium px-3 py-1.5 rounded-full whitespace-nowrap ${active?'bg-primary-600 text-white':'bg-gray-100 text-gray-600'}" onclick="state.cotisationFilter='${f}'; applyCotisationFilters()">${labels[f]}</button>`;
+      }).join('')}
+    </div>
+
+    <div id="cotisationsList" class="space-y-2 mb-4 lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0"></div>
+  `;
+  applyCotisationFilters();
+}
+
+function applyCotisationFilters() {
+  let filtered = [...state.cotisations];
+  if (state.cotisationFilter !== 'all') filtered = filtered.filter(c => c.status === state.cotisationFilter);
+  if (state.cotisationTontineFilter) filtered = filtered.filter(c => c.tontine === state.cotisationTontineFilter);
+
+  const list = document.getElementById('cotisationsList');
+  if (!list) return;
+
+  if (filtered.length === 0) {
+    list.innerHTML = emptyState('Aucune cotisation trouvée', 'Essayez de modifier vos filtres.');
+    return;
+  }
+
+  list.innerHTML = filtered.map((c, i) => {
+    const realIdx = state.cotisations.indexOf(c);
+    const sc = statusCfg(c.status);
+    return `<div class="bg-white rounded-xl p-3 shadow-sm border border-gray-100 flex items-center gap-3 cursor-pointer hover:border-primary-200 transition-all" onclick="showCotisationDetail(${realIdx})">
+      <div class="w-9 h-9 ${sc.bg} rounded-full flex items-center justify-center flex-shrink-0">
+        ${iconBold(sc.iconName, 'w-4 h-4 ' + sc.iconColor)}
+      </div>
+      <div class="flex-1 min-w-0">
+        <p class="text-sm font-medium text-gray-800 truncate">${c.tontine}</p>
+        <p class="text-xs text-gray-400">${c.date}${c.method ? ' - ' + c.method : ''}</p>
+      </div>
+      <div class="text-right flex-shrink-0">
+        <p class="text-sm font-semibold text-gray-800">${fmt(c.amount)} FCFA</p>
+        <span class="text-[10px] font-medium ${sc.bg} ${sc.text} px-2 py-0.5 rounded-full">${sc.label}</span>
+      </div>
+    </div>`;
+  }).join('');
+
+  // Update filter button styles
+  const btns = document.querySelectorAll('#cotStatusFilters button');
+  const filters = ['all','paye','attente','retard'];
+  btns.forEach((btn, i) => {
+    const active = state.cotisationFilter === filters[i];
+    btn.className = `text-xs font-medium px-3 py-1.5 rounded-full whitespace-nowrap ${active?'bg-primary-600 text-white':'bg-gray-100 text-gray-600'}`;
+  });
+}
+
+function showCotisationDetail(idx) {
+  const c = state.cotisations[idx];
+  const sc = statusCfg(c.status);
+  openModal('Détail de la cotisation', `
+    <div class="text-center mb-4">
+      <div class="w-14 h-14 ${sc.bg} rounded-full flex items-center justify-center mx-auto mb-3">${iconBold(sc.iconName, 'w-7 h-7 ' + sc.iconColor)}</div>
+      <p class="text-2xl font-bold text-gray-800">${fmt(c.amount)} FCFA</p>
+      <span class="text-xs font-medium ${sc.bg} ${sc.text} px-3 py-1 rounded-full">${sc.label}</span>
+    </div>
+    <div class="bg-gray-50 rounded-xl p-4 space-y-3 mb-4 text-sm">
+      <div class="flex justify-between"><span class="text-gray-500">Tontine</span><span class="font-medium text-gray-800">${c.tontine}</span></div>
+      <div class="flex justify-between"><span class="text-gray-500">Date</span><span class="font-medium text-gray-800">${c.date}</span></div>
+      <div class="flex justify-between"><span class="text-gray-500">Statut</span><span class="font-medium ${sc.text}">${sc.label}</span></div>
+      ${c.method ? `<div class="flex justify-between"><span class="text-gray-500">Moyen de paiement</span><span class="font-medium text-gray-800">${c.method}</span></div>` : ''}
+      ${c.txn ? `<div class="flex justify-between"><span class="text-gray-500">Reference</span><span class="font-mono text-gray-800">${c.txn}</span></div>` : ''}
+    </div>
+    ${(c.status === 'attente' || c.status === 'retard') ? `
+      <button onclick="closeModal(); goToPaymentFor(${idx})" class="w-full bg-primary-600 text-white font-semibold py-3.5 rounded-xl">Payer maintenant</button>
+    ` : ''}
+  `);
+}
+
+function goToPaymentFor(cotIdx) {
+  const c = state.cotisations[cotIdx];
+  const t = state.tontines.find(t => t.id === c.tontineId);
+  if (t) {
+    state.payTontineId = t.id;
+  }
+  showPage('paiement');
+}
+
+// ========================================================================
+// PAIEMENT
+// ========================================================================
+function renderPaiement() {
+  const el = document.getElementById('page-paiement');
+  state.selectedPaymentMethod = null;
+
+  el.innerHTML = `
+    <h2 class="text-lg font-bold text-gray-800 mb-1">Effectuer un paiement</h2>
+    <p class="text-xs text-gray-400 mb-4">Payez votre cotisation en toute sécurité</p>
+    <div class="space-y-4 lg:max-w-lg">
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1.5">Tontine *</label>
+        <select id="payTontine" class="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm bg-white" onchange="updatePaymentAmount()">
+          <option value="">Choisir une tontine</option>
+          ${state.tontines.map(t => `<option value="${t.id}" ${state.payTontineId===t.id?'selected':''}>${t.name} - ${fmt(t.amount)} FCFA</option>`).join('')}
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1.5">Montant (FCFA)</label>
+        <input id="payAmount" type="text" class="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm bg-gray-50" readonly placeholder="Sélectionnez une tontine">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-2">Moyen de paiement *</label>
+        <div class="grid grid-cols-2 gap-3">
+          ${['wave','orange','mtn','moov'].map(m => {
+            const names = { wave:'Wave', orange:'Orange Money', mtn:'MTN', moov:'Moov Money' };
+            return `<button onclick="selectPayMethod('${m}')" class="pay-method border-2 border-gray-200 rounded-xl p-3 flex items-center gap-2 transition-all hover:border-gray-300" data-method="${m}">
+              <img src="${m}.png" alt="${names[m]}" class="w-10 h-10 rounded-lg object-contain">
+              <span class="text-sm font-medium text-gray-700">${names[m]}</span>
+            </button>`;
+          }).join('')}
+        </div>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1.5">Numéro de téléphone *</label>
+        <input id="payPhone" type="tel" value="${state.user.phone}" class="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm">
+      </div>
+      <button id="payBtn" onclick="confirmPayment()" class="w-full bg-primary-600 text-white font-semibold py-3.5 rounded-xl shadow-lg shadow-primary-200 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+        Confirmer le paiement
+      </button>
+    </div>
+  `;
+
+  if (state.payTontineId) {
+    updatePaymentAmount();
+    state.payTontineId = null;
+  }
+}
+
+function updatePaymentAmount() {
+  const sel = document.getElementById('payTontine');
+  const tId = parseInt(sel.value);
+  const t = state.tontines.find(t => t.id === tId);
+  document.getElementById('payAmount').value = t ? fmt(t.amount) + ' FCFA' : '';
+  checkPayReady();
+}
+
+function selectPayMethod(method) {
+  state.selectedPaymentMethod = method;
+  document.querySelectorAll('.pay-method').forEach(b => { b.classList.remove('border-primary-600','bg-primary-50'); b.classList.add('border-gray-200'); });
+  const btn = document.querySelector(`.pay-method[data-method="${method}"]`);
+  if (btn) { btn.classList.remove('border-gray-200'); btn.classList.add('border-primary-600','bg-primary-50'); }
+  checkPayReady();
+}
+
+function checkPayReady() {
+  const btn = document.getElementById('payBtn');
+  if (btn) btn.disabled = !(document.getElementById('payTontine').value && state.selectedPaymentMethod);
+}
+
+function confirmPayment() {
+  const sel = document.getElementById('payTontine');
+  const tId = parseInt(sel.value);
+  const t = state.tontines.find(t => t.id === tId);
+  if (!t) return;
+  const methodNames = { wave:'Wave', orange:'Orange Money', mtn:'MTN Mobile Money', moov:'Moov Money' };
+  const phone = document.getElementById('payPhone').value;
+
+  if (!phone.trim()) { document.getElementById('payPhone').classList.add('field-error'); return; }
+
+  openModal('Confirmer le paiement', `
+    <div class="text-center mb-4">
+      <div class="w-14 h-14 bg-primary-100 rounded-full flex items-center justify-center mx-auto mb-3">${icon('checkCircle','w-7 h-7 text-primary-600')}</div>
+      <h3 class="text-lg font-bold text-gray-800">Confirmer le paiement</h3>
+    </div>
+    <div class="bg-gray-50 rounded-xl p-4 space-y-2 mb-4 text-sm">
+      <div class="flex justify-between"><span class="text-gray-500">Tontine</span><span class="font-medium text-gray-800">${t.name}</span></div>
+      <div class="flex justify-between"><span class="text-gray-500">Montant</span><span class="font-bold text-primary-600">${fmt(t.amount)} FCFA</span></div>
+      <div class="flex justify-between"><span class="text-gray-500">Moyen</span><span class="font-medium text-gray-800">${methodNames[state.selectedPaymentMethod]}</span></div>
+      <div class="flex justify-between"><span class="text-gray-500">Téléphone</span><span class="font-medium text-gray-800">${phone}</span></div>
+    </div>
+    <div class="flex gap-3">
+      <button onclick="closeModal()" class="flex-1 border border-gray-200 text-gray-600 font-medium py-3 rounded-xl text-sm">Annuler</button>
+      <button onclick="processPayment(${tId}, '${state.selectedPaymentMethod}')" id="processPayBtn" class="flex-1 bg-primary-600 text-white font-semibold py-3 rounded-xl text-sm">Payer</button>
+    </div>
+  `);
+}
+
+function processPayment(tontineId, method) {
+  const btn = document.getElementById('processPayBtn');
+  btn.innerHTML = `<svg class="spinner w-5 h-5 mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>`;
+  btn.disabled = true;
+
+  setTimeout(() => {
+    const t = state.tontines.find(t => t.id === tontineId);
+    if (!t) { closeModal(); return; }
+    const methodNames = { wave:'Wave', orange:'Orange Money', mtn:'MTN Mobile Money', moov:'Moov Money' };
+    const txn = genTxn();
+
+    // Update cotisation state
+    const cot = state.cotisations.find(c => c.tontineId === tontineId && (c.status === 'attente' || c.status === 'retard'));
+    if (cot) {
+      cot.status = 'paye';
+      cot.method = methodNames[method];
+      cot.txn = txn;
+    } else {
+      // Add new cotisation
+      state.cotisations.unshift({
+        id: Math.max(...state.cotisations.map(c=>c.id), 0) + 1,
+        tontine: t.name, tontineId: t.id, amount: t.amount, date: '19 mars 2026', status: 'paye', method: methodNames[method], txn
+      });
+    }
+
+    // Update member payment status
+    const member = t.members.find(m => m.name === state.user.name);
+    if (member) member.paidThisCycle = true;
+
+    // Add notification
+    state.notifications.unshift({
+      id: Date.now(), type: 'success', title: 'Paiement confirmé',
+      message: `Votre cotisation de ${fmt(t.amount)} FCFA pour ${t.name} a été confirmée via ${methodNames[method]}. Ref: ${txn}`,
+      date: 'A l\'instant', read: false
+    });
+
+    // Show success
+    document.getElementById('modalContent').innerHTML = `
+      <div class="text-center py-4">
+        <div class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">${iconBold('check','w-8 h-8 text-green-500')}</div>
+        <h3 class="text-lg font-bold text-gray-800 mb-1">Paiement envoyé !</h3>
+        <p class="text-sm text-gray-500 mb-2">Votre cotisation a été envoyée avec succès.</p>
+        <p class="text-xs text-gray-400 font-mono mb-4">Reference : ${txn}</p>
+        <button onclick="closeModal(); showPage('accueil');" class="w-full bg-primary-600 text-white font-semibold py-3 rounded-xl text-sm">Retour à l'accueil</button>
+      </div>
+    `;
+    document.getElementById('modalTitle').textContent = 'Paiement réussi';
+
+    updateNotifBadge();
+    renderSidebar();
+    showToast('Paiement de ' + fmt(t.amount) + ' FCFA confirmé');
+  }, 2000);
+}
+
+// ========================================================================
+// NOTIFICATIONS
+// ========================================================================
+function renderNotifications() {
+  const el = document.getElementById('page-notifications');
+  const unread = getUnreadCount();
+  const typeCfg = {
+    alert: { bg:'bg-red-100', iconColor:'text-red-500', iconName:'warning' },
+    reminder: { bg:'bg-amber-100', iconColor:'text-amber-500', iconName:'bell' },
+    success: { bg:'bg-green-100', iconColor:'text-green-500', iconName:'check' },
+    info: { bg:'bg-blue-100', iconColor:'text-blue-500', iconName:'info' },
+  };
+
+  el.innerHTML = `
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-lg font-bold text-gray-800">Notifications</h2>
+      ${unread > 0 ? `<button onclick="markAllRead()" class="text-xs text-primary-600 font-medium hover:underline">Tout marquer comme lu</button>` : ''}
+    </div>
+    ${state.notifications.length === 0 ? emptyState('Aucune notification', 'Vous n\'avez aucune notification pour le moment.') : ''}
+    <div class="space-y-2 lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0">
+      ${state.notifications.map((n, i) => {
+        const cfg = typeCfg[n.type] || typeCfg.info;
+        return `<div class="bg-white rounded-xl p-3.5 shadow-sm border ${n.read?'border-gray-100':'border-primary-200 bg-primary-50/30'} flex gap-3 cursor-pointer hover:border-primary-200 transition-all" onclick="readNotification(${i})">
+          <div class="w-9 h-9 ${cfg.bg} rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">${icon(cfg.iconName, 'w-5 h-5 ' + cfg.iconColor)}</div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-start justify-between gap-2">
+              <p class="text-sm font-semibold text-gray-800">${n.title}</p>
+              <button onclick="event.stopPropagation(); deleteNotification(${i})" class="p-1 hover:bg-gray-100 rounded-full flex-shrink-0">${icon('trash','w-4 h-4 text-gray-300 hover:text-red-400')}</button>
+            </div>
+            <p class="text-xs text-gray-500 mt-0.5 line-clamp-2">${n.message}</p>
+            <div class="flex items-center gap-2 mt-1">
+              <p class="text-xs text-gray-300">${n.date}</p>
+              ${!n.read ? '<span class="w-2 h-2 bg-primary-500 rounded-full"></span>' : ''}
+            </div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+  `;
+}
+
+function readNotification(idx) {
+  const n = state.notifications[idx];
+  n.read = true;
+  const typeCfg = { alert:'warning', reminder:'bell', success:'check', info:'info' };
+  const bgCfg = { alert:'bg-red-100', reminder:'bg-amber-100', success:'bg-green-100', info:'bg-blue-100' };
+  const colorCfg = { alert:'text-red-500', reminder:'text-amber-500', success:'text-green-500', info:'text-blue-500' };
+
+  openModal(n.title, `
+    <div class="text-center mb-4">
+      <div class="w-14 h-14 ${bgCfg[n.type]||bgCfg.info} rounded-full flex items-center justify-center mx-auto mb-3">${icon(typeCfg[n.type]||'info', 'w-7 h-7 ' + (colorCfg[n.type]||colorCfg.info))}</div>
+    </div>
+    <p class="text-sm text-gray-600 text-center mb-2">${n.message}</p>
+    <p class="text-xs text-gray-400 text-center mb-4">${n.date}</p>
+    <button onclick="closeModal()" class="w-full bg-primary-600 text-white font-semibold py-3 rounded-xl text-sm">Fermer</button>
+  `);
+  updateNotifBadge();
+  renderSidebar();
+  renderNotifications();
+}
+
+function markAllRead() {
+  state.notifications.forEach(n => n.read = true);
+  renderNotifications();
+  updateNotifBadge();
+  renderSidebar();
+  showToast('Toutes les notifications marquées comme lues', 'info');
+}
+
+function deleteNotification(idx) {
+  state.notifications.splice(idx, 1);
+  renderNotifications();
+  updateNotifBadge();
+  renderSidebar();
+}
+
+// ========================================================================
+// PROFIL
+// ========================================================================
+function renderProfil() {
+  const el = document.getElementById('page-profil');
+  const total = getTotalSaved();
+  const paid = getPaidCount();
+  const onTime = state.cotisations.filter(c => c.status === 'paye').length;
+  const allDue = state.cotisations.length;
+  const rate = allDue > 0 ? Math.round(onTime / allDue * 100) : 0;
+
+  el.innerHTML = `
+    <div class="lg:max-w-2xl lg:mx-auto">
+      <div class="flex flex-col items-center mb-5">
+        <div class="w-20 h-20 bg-primary-100 rounded-full flex items-center justify-center mb-3">
+          <span class="text-2xl font-bold text-primary-700">${state.user.initials}</span>
+        </div>
+        <h2 class="text-xl font-bold text-gray-800">${state.user.name}</h2>
+        <p class="text-sm text-gray-400">${state.user.city}</p>
+        <button onclick="openEditProfile()" class="mt-2 text-xs text-primary-600 font-medium flex items-center gap-1 hover:underline">${icon('pencil','w-3.5 h-3.5')} Modifier le profil</button>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-100 divide-y mb-4">
+        <div class="p-4 flex items-center gap-3">
+          <div class="w-9 h-9 bg-gray-100 rounded-full flex items-center justify-center">${icon('phone','w-5 h-5 text-gray-500')}</div>
+          <div><p class="text-xs text-gray-400">Téléphone</p><p class="text-sm font-medium text-gray-800">${state.user.phone}</p></div>
+        </div>
+        <div class="p-4 flex items-center gap-3">
+          <div class="w-9 h-9 bg-gray-100 rounded-full flex items-center justify-center">${icon('email','w-5 h-5 text-gray-500')}</div>
+          <div><p class="text-xs text-gray-400">Email</p><p class="text-sm font-medium text-gray-800">${state.user.email}</p></div>
+        </div>
+        <div class="p-4 flex items-center gap-3">
+          <div class="w-9 h-9 bg-gray-100 rounded-full flex items-center justify-center">${icon('location','w-5 h-5 text-gray-500')}</div>
+          <div><p class="text-xs text-gray-400">Ville</p><p class="text-sm font-medium text-gray-800">${state.user.city}</p></div>
+        </div>
+      </div>
+
+      <h3 class="font-semibold text-gray-700 text-sm mb-2">Statistiques</h3>
+      <div class="grid grid-cols-2 gap-3 mb-4">
+        <div class="bg-white rounded-xl p-4 shadow-sm border border-gray-100 text-center">
+          <p class="text-2xl font-bold text-primary-600">${state.tontines.length}</p>
+          <p class="text-xs text-gray-400 mt-1">Tontines actives</p>
+        </div>
+        <div class="bg-white rounded-xl p-4 shadow-sm border border-gray-100 text-center">
+          <p class="text-2xl font-bold text-primary-600">${fmt(total)}</p>
+          <p class="text-xs text-gray-400 mt-1">FCFA épargnés</p>
+        </div>
+        <div class="bg-white rounded-xl p-4 shadow-sm border border-gray-100 text-center">
+          <p class="text-2xl font-bold text-primary-600">${paid}</p>
+          <p class="text-xs text-gray-400 mt-1">Cotisations payées</p>
+        </div>
+        <div class="bg-white rounded-xl p-4 shadow-sm border border-gray-100 text-center">
+          <p class="text-2xl font-bold text-primary-600">${rate}%</p>
+          <p class="text-xs text-gray-400 mt-1">Taux de ponctualité</p>
+        </div>
+      </div>
+
+      <h3 class="font-semibold text-gray-700 text-sm mb-2">Moyens de paiement enregistrés</h3>
+      <div class="space-y-2 mb-4">
+        ${state.paymentMethods.map((pm, i) => `
+          <div class="bg-white rounded-xl p-3 shadow-sm border border-gray-100 flex items-center gap-3">
+            <img src="${pm.provider}.png" alt="${pm.name}" class="w-10 h-10 rounded-lg object-contain">
+            <div class="flex-1">
+              <p class="text-sm font-medium text-gray-800">${pm.name}</p>
+              <p class="text-xs text-gray-400">${pm.phone}</p>
+            </div>
+            <div class="flex items-center gap-2">
+              ${pm.primary ? '<span class="text-xs bg-primary-100 text-primary-700 px-2 py-0.5 rounded-full font-medium">Principal</span>' : `
+                <button onclick="setPrimaryMethod(${i})" class="text-xs text-primary-600 hover:underline">Principal</button>
+                <button onclick="deletePaymentMethod(${i})" class="p-1 hover:bg-red-50 rounded-full">${icon('trash','w-4 h-4 text-red-400')}</button>
+              `}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+      <button onclick="openAddPaymentMethod()" class="w-full border border-dashed border-gray-300 text-gray-500 font-medium py-3 rounded-xl mb-4 text-sm hover:border-primary-300 hover:text-primary-600 transition-all flex items-center justify-center gap-2">
+        ${icon('plus','w-4 h-4')} Ajouter un moyen de paiement
+      </button>
+
+      <button onclick="confirmLogout()" class="w-full border border-red-200 text-red-500 font-medium py-3 rounded-xl mb-4 text-sm hover:bg-red-50 transition-all flex items-center justify-center gap-2">
+        ${icon('logout','w-4 h-4')} Se déconnecter
+      </button>
+    </div>
+  `;
+}
+
+function openEditProfile() {
+  openModal('Modifier le profil', `
+    <div class="space-y-4">
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Nom complet *</label>
+        <input id="editName" type="text" value="${state.user.name}" class="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Téléphone *</label>
+        <input id="editPhone" type="tel" value="${state.user.phone}" class="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+        <input id="editEmail" type="email" value="${state.user.email}" class="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Ville</label>
+        <input id="editCity" type="text" value="${state.user.city}" class="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm">
+      </div>
+      <button onclick="saveProfile()" class="w-full bg-primary-600 text-white font-semibold py-3.5 rounded-xl">Enregistrer</button>
+    </div>
+  `);
+}
+
+function saveProfile() {
+  const name = document.getElementById('editName').value.trim();
+  const phone = document.getElementById('editPhone').value.trim();
+  if (!name || !phone) {
+    if (!name) document.getElementById('editName').classList.add('field-error');
+    if (!phone) document.getElementById('editPhone').classList.add('field-error');
+    return;
+  }
+  // Validate phone format loosely
+  if (!phone.match(/^\+?\d[\d\s]{8,}/)) {
+    document.getElementById('editPhone').classList.add('field-error');
+    return;
+  }
+
+  state.user.name = name;
+  state.user.phone = phone;
+  state.user.email = document.getElementById('editEmail').value.trim();
+  state.user.city = document.getElementById('editCity').value.trim();
+  const parts = name.split(' ');
+  state.user.initials = parts.map(p => p[0]).join('').toUpperCase().slice(0,2);
+
+  closeModal();
+  updateHeader();
+  renderSidebar();
+  renderProfil();
+  showToast('Profil mis à jour avec succès');
+}
+
+function setPrimaryMethod(idx) {
+  state.paymentMethods.forEach((pm, i) => pm.primary = (i === idx));
+  renderProfil();
+  showToast('Moyen de paiement principal modifié');
+}
+
+function deletePaymentMethod(idx) {
+  state.paymentMethods.splice(idx, 1);
+  renderProfil();
+  showToast('Moyen de paiement supprimé');
+}
+
+function openAddPaymentMethod() {
+  openModal('Ajouter un moyen de paiement', `
+    <div class="space-y-4">
+      <label class="block text-sm font-medium text-gray-700">Choisissez un fournisseur *</label>
+      <div class="grid grid-cols-2 gap-3" id="addPmProviders">
+        ${['wave','orange','mtn','moov'].map(p => {
+          const names = { wave:'Wave', orange:'Orange Money', mtn:'MTN', moov:'Moov Money' };
+          return `<button onclick="selectNewPmProvider('${p}')" class="pm-provider-btn border-2 border-gray-200 rounded-xl p-3 flex items-center gap-2 transition-all hover:border-gray-300" data-provider="${p}">
+            <img src="${p}.png" alt="${names[p]}" class="w-10 h-10 rounded-lg object-contain">
+            <span class="text-sm font-medium text-gray-700">${names[p]}</span>
+          </button>`;
+        }).join('')}
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Numéro de téléphone *</label>
+        <input id="addPmPhone" type="tel" class="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm" placeholder="+225 XX XX XX XX XX">
+      </div>
+      <button onclick="submitAddPaymentMethod()" class="w-full bg-primary-600 text-white font-semibold py-3.5 rounded-xl">Ajouter</button>
+    </div>
+  `);
+}
+
+let newPmProvider = null;
+function selectNewPmProvider(p) {
+  newPmProvider = p;
+  document.querySelectorAll('.pm-provider-btn').forEach(b => { b.classList.remove('border-primary-600','bg-primary-50'); b.classList.add('border-gray-200'); });
+  const btn = document.querySelector(`.pm-provider-btn[data-provider="${p}"]`);
+  if (btn) { btn.classList.remove('border-gray-200'); btn.classList.add('border-primary-600','bg-primary-50'); }
+}
+
+function submitAddPaymentMethod() {
+  const phone = document.getElementById('addPmPhone').value.trim();
+  if (!newPmProvider) return;
+  if (!phone) { document.getElementById('addPmPhone').classList.add('field-error'); return; }
+  if (!phone.match(/^\+?\d[\d\s]{8,}/)) { document.getElementById('addPmPhone').classList.add('field-error'); return; }
+
+  const names = { wave:'Wave', orange:'Orange Money', mtn:'MTN Mobile Money', moov:'Moov Money' };
+  state.paymentMethods.push({
+    id: Date.now(), provider: newPmProvider, name: names[newPmProvider], phone, primary: false
+  });
+  newPmProvider = null;
+  closeModal();
+  renderProfil();
+  showToast('Moyen de paiement ajouté');
+}
+
+function confirmLogout() {
+  openModal('Se déconnecter', `
+    <div class="text-center py-4">
+      <div class="w-14 h-14 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-3">${icon('logout','w-7 h-7 text-red-500')}</div>
+      <h3 class="text-lg font-bold text-gray-800 mb-2">Se déconnecter ?</h3>
+      <p class="text-sm text-gray-500 mb-6">Vous devrez vous reconnecter pour accéder à votre compte.</p>
+      <div class="flex gap-3">
+        <button onclick="closeModal()" class="flex-1 border border-gray-200 text-gray-600 font-medium py-3 rounded-xl text-sm">Annuler</button>
+        <button onclick="doLogout()" class="flex-1 bg-red-500 text-white font-semibold py-3 rounded-xl text-sm">Déconnecter</button>
+      </div>
+    </div>
+  `);
+}
+
+function doLogout() {
+  closeModal();
+  state.loggedIn = false;
+  document.getElementById('loginScreen').classList.remove('hidden');
+  document.getElementById('loginScreen').classList.add('flex');
+}
+
+function doLogin() {
+  const phone = document.getElementById('loginPhone').value.trim();
+  const pin = document.getElementById('loginPin').value.trim();
+  if (!phone) { document.getElementById('loginPhone').classList.add('field-error'); return; }
+  if (!pin) { document.getElementById('loginPin').classList.add('field-error'); return; }
+
+  const btn = document.getElementById('loginBtn');
+  btn.innerHTML = `<svg class="spinner w-5 h-5 mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>`;
+  btn.disabled = true;
+
+  setTimeout(() => {
+    state.loggedIn = true;
+    document.getElementById('loginScreen').classList.add('hidden');
+    document.getElementById('loginScreen').classList.remove('flex');
+    btn.innerHTML = 'Se connecter';
+    btn.disabled = false;
+    showPage('accueil');
+    showToast('Bienvenue, ' + state.user.name);
+  }, 1500);
+}
+
+// ========================================================================
+// EMPTY STATE
+// ========================================================================
+function emptyState(title, msg) {
+  return `<div class="text-center py-12">
+    <div class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">${icon('empty','w-8 h-8 text-gray-300')}</div>
+    <h3 class="text-sm font-semibold text-gray-500 mb-1">${title}</h3>
+    <p class="text-xs text-gray-400">${msg}</p>
+  </div>`;
+}
+
+// ========================================================================
+// INIT
+// ========================================================================
+function init() {
+  updateHeader();
+  renderSidebar();
+  renderBottomTabs();
+  showPage('accueil');
+  updateNotifBadge();
+}
+
+init();
+</script>
+</body>
+</html>
